@@ -1,0 +1,721 @@
+{
+ "reproduce": {
+  "main": {
+   "grid": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 29
+   },
+   "binary": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 12
+   },
+   "golden_section": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 7
+   },
+   "ternary": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 8
+   },
+   "fibonacci": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 9
+   },
+   "interpolation": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 11
+   },
+   "exponential": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 10
+   },
+   "predictive": {
+    "k": 8,
+    "score": 0.8121,
+    "evals": 7
+   }
+  },
+  "significance": {
+   "grid": {
+    "k": "8.0\u00b10.0",
+    "score": "0.8097\u00b10.0036",
+    "evals": "29.0\u00b10.0"
+   },
+   "binary": {
+    "k": "7.7\u00b10.9",
+    "score": "0.7820\u00b10.0821",
+    "evals": "12.0\u00b10.0"
+   },
+   "golden_section": {
+    "k": "8.0\u00b10.0",
+    "score": "0.8097\u00b10.0036",
+    "evals": "7.0\u00b10.0"
+   },
+   "ternary": {
+    "k": "8.0\u00b10.0",
+    "score": "0.8097\u00b10.0036",
+    "evals": "8.0\u00b10.0"
+   },
+   "fibonacci": {
+    "k": "8.0\u00b10.0",
+    "score": "0.8097\u00b10.0036",
+    "evals": "9.0\u00b10.0"
+   },
+   "interpolation": {
+    "k": "8.0\u00b10.0",
+    "score": "0.8097\u00b10.0036",
+    "evals": "11.0\u00b10.0"
+   },
+   "exponential": {
+    "k": "8.0\u00b10.0",
+    "score": "0.8097\u00b10.0036",
+    "evals": "10.0\u00b10.0"
+   },
+   "predictive": {
+    "k": "8.0\u00b10.0",
+    "score": "0.8097\u00b10.0036",
+    "evals": "7.0\u00b10.0"
+   }
+  },
+  "ablation_refinement": {
+   "Delta_0": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 12
+   },
+   "Delta_1": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 12
+   },
+   "Delta_2": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 12
+   },
+   "Delta_3": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 12
+   },
+   "Delta_4": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 13
+   },
+   "Delta_8": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 16
+   }
+  },
+  "ablation_hotstart": {
+   "no_hot": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 14,
+    "hot": null
+   },
+   "pca": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 7,
+    "hot": 8
+   },
+   "oracle8": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 7,
+    "hot": 8
+   },
+   "pca+2": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 11,
+    "hot": 10
+   },
+   "pca-2": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 13,
+    "hot": 6
+   }
+  },
+  "extended": {
+   "dataset": "SyntheticBlobs(500,50,K=8)",
+   "range": [
+    2,
+    20
+   ],
+   "X-Means": {
+    "k": 2,
+    "evals": 3
+   },
+   "G-Means": {
+    "k": 20,
+    "evals": 33
+   },
+   "Kneedle": {
+    "k": 8,
+    "evals": 19
+   },
+   "Gap": {
+    "k": 9,
+    "evals": 209
+   },
+   "BIC-GMM": {
+    "k": 20,
+    "evals": 19
+   },
+   "EigenGap": {
+    "k": 9,
+    "evals": 0
+   },
+   "ATCND-binary": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 9
+   },
+   "ATCND-predictive": {
+    "k": 8,
+    "score": 0.8118,
+    "evals": 6
+   }
+  }
+ },
+ "sota_baselines": {
+  "Iris": {
+   "X-Means": {
+    "k": 3,
+    "evals": 7,
+    "t": 5.1
+   },
+   "G-Means": {
+    "k": 15,
+    "evals": 46,
+    "t": 15.5
+   },
+   "Kneedle": {
+    "k": 5,
+    "evals": 14,
+    "t": 9.3
+   },
+   "Gap": {
+    "k": 15,
+    "evals": 154,
+    "t": 111.6
+   },
+   "BIC-GMM": {
+    "k": 2,
+    "evals": 14,
+    "t": 1.5
+   },
+   "EigenGap": {
+    "k": 10,
+    "evals": 0,
+    "t": 0.7
+   },
+   "_range": [
+    2,
+    15
+   ]
+  },
+  "Wine": {
+   "X-Means": {
+    "k": 3,
+    "evals": 7,
+    "t": 4.8
+   },
+   "G-Means": {
+    "k": 7,
+    "evals": 20,
+    "t": 9.0
+   },
+   "Kneedle": {
+    "k": 5,
+    "evals": 14,
+    "t": 8.3
+   },
+   "Gap": {
+    "k": 15,
+    "evals": 154,
+    "t": 109.0
+   },
+   "BIC-GMM": {
+    "k": 2,
+    "evals": 14,
+    "t": 1.6
+   },
+   "EigenGap": {
+    "k": 13,
+    "evals": 0,
+    "t": 1.0
+   },
+   "_range": [
+    2,
+    15
+   ]
+  },
+  "Breast": {
+   "X-Means": {
+    "k": 2,
+    "evals": 3,
+    "t": 8.0
+   },
+   "G-Means": {
+    "k": 10,
+    "evals": 16,
+    "t": 16.8
+   },
+   "Kneedle": {
+    "k": 4,
+    "evals": 9,
+    "t": 37.9
+   },
+   "Gap": {
+    "k": 10,
+    "evals": 99,
+    "t": 430.2
+   },
+   "BIC-GMM": {
+    "k": 2,
+    "evals": 9,
+    "t": 92.4
+   },
+   "EigenGap": {
+    "k": 9,
+    "evals": 0,
+    "t": 4.2
+   },
+   "_range": [
+    2,
+    10
+   ]
+  },
+  "Digits": {
+   "X-Means": {
+    "k": 2,
+    "evals": 3,
+    "t": 16.4
+   },
+   "G-Means": {
+    "k": 20,
+    "evals": 33,
+    "t": 70.3
+   },
+   "Kneedle": {
+    "k": 9,
+    "evals": 19,
+    "t": 242.7
+   },
+   "Gap": {
+    "k": 20,
+    "evals": 209,
+    "t": 1764.9
+   },
+   "BIC-GMM": {
+    "k": 3,
+    "evals": 19,
+    "t": 271.0
+   },
+   "EigenGap": {
+    "k": 12,
+    "evals": 0,
+    "t": 4.4
+   },
+   "_range": [
+    2,
+    20
+   ]
+  },
+  "Blobs": {
+   "X-Means": {
+    "k": 2,
+    "evals": 3,
+    "t": 7.5
+   },
+   "G-Means": {
+    "k": 30,
+    "evals": 54,
+    "t": 26.6
+   },
+   "Kneedle": {
+    "k": 8,
+    "evals": 29,
+    "t": 84.5
+   },
+   "Gap": {
+    "k": 8,
+    "evals": 319,
+    "t": 920.3
+   },
+   "BIC-GMM": {
+    "k": 20,
+    "evals": 29,
+    "t": 462.8
+   },
+   "EigenGap": {
+    "k": 9,
+    "evals": 0,
+    "t": 0.8
+   },
+   "_range": [
+    2,
+    30
+   ]
+  }
+ },
+ "atcnd_perdataset": {
+  "Iris": {
+   "k_true": 3,
+   "range": [
+    2,
+    15
+   ],
+   "strategies": {
+    "grid": {
+     "k": 2,
+     "evals": 14,
+     "score": 0.681
+    },
+    "binary": {
+     "k": 2,
+     "evals": 7,
+     "score": 0.681
+    },
+    "golden_section": {
+     "k": 2,
+     "evals": 6,
+     "score": 0.681
+    },
+    "ternary": {
+     "k": 2,
+     "evals": 7,
+     "score": 0.681
+    },
+    "fibonacci": {
+     "k": 2,
+     "evals": 7,
+     "score": 0.681
+    },
+    "interpolation": {
+     "k": 2,
+     "evals": 3,
+     "score": 0.681
+    },
+    "exponential": {
+     "k": 2,
+     "evals": 2,
+     "score": 0.681
+    },
+    "predictive": {
+     "k": 2,
+     "evals": 4,
+     "score": 0.681
+    }
+   }
+  },
+  "Wine": {
+   "k_true": 3,
+   "range": [
+    2,
+    15
+   ],
+   "strategies": {
+    "grid": {
+     "k": 2,
+     "evals": 14,
+     "score": 0.6569
+    },
+    "binary": {
+     "k": 2,
+     "evals": 7,
+     "score": 0.6569
+    },
+    "golden_section": {
+     "k": 6,
+     "evals": 4,
+     "score": 0.5656
+    },
+    "ternary": {
+     "k": 6,
+     "evals": 6,
+     "score": 0.5656
+    },
+    "fibonacci": {
+     "k": 6,
+     "evals": 6,
+     "score": 0.5656
+    },
+    "interpolation": {
+     "k": 2,
+     "evals": 3,
+     "score": 0.6569
+    },
+    "exponential": {
+     "k": 2,
+     "evals": 2,
+     "score": 0.6569
+    },
+    "predictive": {
+     "k": 2,
+     "evals": 4,
+     "score": 0.6569
+    }
+   }
+  },
+  "Breast": {
+   "k_true": 2,
+   "range": [
+    2,
+    10
+   ],
+   "strategies": {
+    "grid": {
+     "k": 2,
+     "evals": 9,
+     "score": 0.6973
+    },
+    "binary": {
+     "k": 2,
+     "evals": 6,
+     "score": 0.6973
+    },
+    "golden_section": {
+     "k": 2,
+     "evals": 5,
+     "score": 0.6973
+    },
+    "ternary": {
+     "k": 2,
+     "evals": 6,
+     "score": 0.6973
+    },
+    "fibonacci": {
+     "k": 2,
+     "evals": 6,
+     "score": 0.6973
+    },
+    "interpolation": {
+     "k": 2,
+     "evals": 3,
+     "score": 0.6973
+    },
+    "exponential": {
+     "k": 2,
+     "evals": 4,
+     "score": 0.6973
+    },
+    "predictive": {
+     "k": 2,
+     "evals": 4,
+     "score": 0.6973
+    }
+   }
+  },
+  "Digits": {
+   "k_true": 10,
+   "range": [
+    2,
+    20
+   ],
+   "strategies": {
+    "grid": {
+     "k": 9,
+     "evals": 19,
+     "score": 0.1891
+    },
+    "binary": {
+     "k": 13,
+     "evals": 10,
+     "score": 0.1869
+    },
+    "golden_section": {
+     "k": 13,
+     "evals": 6,
+     "score": 0.1869
+    },
+    "ternary": {
+     "k": 13,
+     "evals": 7,
+     "score": 0.1869
+    },
+    "fibonacci": {
+     "k": 9,
+     "evals": 6,
+     "score": 0.1891
+    },
+    "interpolation": {
+     "k": 9,
+     "evals": 11,
+     "score": 0.1891
+    },
+    "exponential": {
+     "k": 13,
+     "evals": 10,
+     "score": 0.1869
+    },
+    "predictive": {
+     "k": 9,
+     "evals": 10,
+     "score": 0.1891
+    }
+   }
+  },
+  "Blobs": {
+   "k_true": 8,
+   "range": [
+    2,
+    30
+   ],
+   "strategies": {
+    "grid": {
+     "k": 8,
+     "evals": 29,
+     "score": 0.8118
+    },
+    "binary": {
+     "k": 8,
+     "evals": 12,
+     "score": 0.8118
+    },
+    "golden_section": {
+     "k": 8,
+     "evals": 7,
+     "score": 0.8118
+    },
+    "ternary": {
+     "k": 8,
+     "evals": 8,
+     "score": 0.8118
+    },
+    "fibonacci": {
+     "k": 8,
+     "evals": 9,
+     "score": 0.8118
+    },
+    "interpolation": {
+     "k": 8,
+     "evals": 11,
+     "score": 0.8118
+    },
+    "exponential": {
+     "k": 8,
+     "evals": 10,
+     "score": 0.8118
+    },
+    "predictive": {
+     "k": 8,
+     "evals": 7,
+     "score": 0.8118
+    }
+   }
+  }
+ },
+ "range": {
+  "SynthBlobs": {
+   "n": 500,
+   "d": 50,
+   "k_true": 8,
+   "k_max": 19
+  },
+  "Iris": {
+   "n": 150,
+   "d": 4,
+   "k_true": 3,
+   "k_max": 5
+  },
+  "Wine": {
+   "n": 178,
+   "d": 13,
+   "k_true": 3,
+   "k_max": 5
+  },
+  "BreastCancer": {
+   "n": 569,
+   "d": 30,
+   "k_true": 2,
+   "k_max": 5
+  },
+  "Blobs50": {
+   "n": 10000,
+   "d": 50,
+   "k_true": 50,
+   "k_max": 85
+  }
+ },
+ "sota_table": {
+  "Iris": {
+   "k_true": 3,
+   "atcnd_binary": 2,
+   "atcnd_binary_evals": 7,
+   "atcnd_predictive": 2,
+   "atcnd_pred_evals": 4,
+   "X-Means": 3,
+   "G-Means": 15,
+   "Kneedle": 5,
+   "Gap": 15,
+   "BIC-GMM": 2,
+   "EigenGap": 10
+  },
+  "Wine": {
+   "k_true": 3,
+   "atcnd_binary": 2,
+   "atcnd_binary_evals": 7,
+   "atcnd_predictive": 2,
+   "atcnd_pred_evals": 4,
+   "X-Means": 3,
+   "G-Means": 7,
+   "Kneedle": 5,
+   "Gap": 15,
+   "BIC-GMM": 2,
+   "EigenGap": 13
+  },
+  "Breast": {
+   "k_true": 2,
+   "atcnd_binary": 2,
+   "atcnd_binary_evals": 6,
+   "atcnd_predictive": 2,
+   "atcnd_pred_evals": 4,
+   "X-Means": 2,
+   "G-Means": 10,
+   "Kneedle": 4,
+   "Gap": 10,
+   "BIC-GMM": 2,
+   "EigenGap": 9
+  },
+  "Digits": {
+   "k_true": 10,
+   "atcnd_binary": 13,
+   "atcnd_binary_evals": 10,
+   "atcnd_predictive": 9,
+   "atcnd_pred_evals": 10,
+   "X-Means": 2,
+   "G-Means": 20,
+   "Kneedle": 9,
+   "Gap": 20,
+   "BIC-GMM": 3,
+   "EigenGap": 12
+  },
+  "Blobs": {
+   "k_true": 8,
+   "atcnd_binary": 8,
+   "atcnd_binary_evals": 12,
+   "atcnd_predictive": 8,
+   "atcnd_pred_evals": 7,
+   "X-Means": 2,
+   "G-Means": 30,
+   "Kneedle": 8,
+   "Gap": 8,
+   "BIC-GMM": 20,
+   "EigenGap": 9
+  }
+ }
+}

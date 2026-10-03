@@ -1,0 +1,191 @@
+{
+ "main": {
+  "grid": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 29
+  },
+  "binary": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 12
+  },
+  "golden_section": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 7
+  },
+  "ternary": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 8
+  },
+  "fibonacci": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 9
+  },
+  "interpolation": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 11
+  },
+  "exponential": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 10
+  },
+  "predictive": {
+   "k": 8,
+   "score": 0.8121,
+   "evals": 7
+  }
+ },
+ "significance": {
+  "grid": {
+   "k": "8.0\u00b10.0",
+   "score": "0.8097\u00b10.0036",
+   "evals": "29.0\u00b10.0"
+  },
+  "binary": {
+   "k": "7.7\u00b10.9",
+   "score": "0.7820\u00b10.0821",
+   "evals": "12.0\u00b10.0"
+  },
+  "golden_section": {
+   "k": "8.0\u00b10.0",
+   "score": "0.8097\u00b10.0036",
+   "evals": "7.0\u00b10.0"
+  },
+  "ternary": {
+   "k": "8.0\u00b10.0",
+   "score": "0.8097\u00b10.0036",
+   "evals": "8.0\u00b10.0"
+  },
+  "fibonacci": {
+   "k": "8.0\u00b10.0",
+   "score": "0.8097\u00b10.0036",
+   "evals": "9.0\u00b10.0"
+  },
+  "interpolation": {
+   "k": "8.0\u00b10.0",
+   "score": "0.8097\u00b10.0036",
+   "evals": "11.0\u00b10.0"
+  },
+  "exponential": {
+   "k": "8.0\u00b10.0",
+   "score": "0.8097\u00b10.0036",
+   "evals": "10.0\u00b10.0"
+  },
+  "predictive": {
+   "k": "8.0\u00b10.0",
+   "score": "0.8097\u00b10.0036",
+   "evals": "7.0\u00b10.0"
+  }
+ },
+ "ablation_refinement": {
+  "Delta_0": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 12
+  },
+  "Delta_1": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 12
+  },
+  "Delta_2": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 12
+  },
+  "Delta_3": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 12
+  },
+  "Delta_4": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 13
+  },
+  "Delta_8": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 16
+  }
+ },
+ "ablation_hotstart": {
+  "no_hot": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 14,
+   "hot": null
+  },
+  "pca": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 7,
+   "hot": 8
+  },
+  "oracle8": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 7,
+   "hot": 8
+  },
+  "pca+2": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 11,
+   "hot": 10
+  },
+  "pca-2": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 13,
+   "hot": 6
+  }
+ },
+ "extended": {
+  "dataset": "SyntheticBlobs(500,50,K=8)",
+  "range": [
+   2,
+   20
+  ],
+  "X-Means": {
+   "k": 2,
+   "evals": 3
+  },
+  "G-Means": {
+   "k": 20,
+   "evals": 33
+  },
+  "Kneedle": {
+   "k": 8,
+   "evals": 19
+  },
+  "Gap": {
+   "k": 9,
+   "evals": 209
+  },
+  "BIC-GMM": {
+   "k": 20,
+   "evals": 19
+  },
+  "EigenGap": {
+   "k": 9,
+   "evals": 0
+  },
+  "ATCND-binary": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 9
+  },
+  "ATCND-predictive": {
+   "k": 8,
+   "score": 0.8118,
+   "evals": 6
+  }
+ }
+}

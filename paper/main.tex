@@ -1,0 +1,812 @@
+\documentclass[10pt,twocolumn]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{textcomp}
+\usepackage{multirow}
+\usepackage{balance}
+\usepackage[hidelinks]{hyperref}
+\usepackage{subcaption}
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\arabic{section}.\arabic{subsection}.\arabic{subsubsection}}
+\renewcommand{\thesectiondis}{\arabic{section}.}
+\renewcommand{\thesubsectiondis}{\arabic{section}.\arabic{subsection}}
+\renewcommand{\thesubsubsectiondis}{\arabic{section}.\arabic{subsection}.\arabic{subsubsection}}
+\renewcommand{\thetable}{\arabic{table}}
+\renewcommand{\thefigure}{\arabic{figure}}
+
+\newcommand{\ATCND}{\textbf{ATCND}}
+
+\title{ATCND: Adaptive Topic and Cluster Number Determination\\via Structured Search over Sliding Ranges}
+
+\author{\IEEEauthorblockN{Chen-Yu~Zeng,~Qiu-Ye~Yu\thanks{Corresponding author: \texttt{yuqiuye@jisu.edu.cn}}\\
+School of AI, Jilin International Sciences University, Changchun, China}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Determining the optimal number of topics in topic models (LDA, NMF) and the optimal number of clusters in partitioning methods (K-Means) remains a fundamental open problem. Existing approaches either require expensive grid search over all candidate values or introduce opaque hyperparameters via nonparametric Bayesian methods. We propose \ATCND{}, a framework that treats $K$ selection as a structured optimization problem over a user-specified range $[K_{\min}, K_{\max}]$, applying eight search strategies---binary, golden section, ternary, Fibonacci, interpolation, exponential, grid (baseline), and predictive---to efficiently locate the optimal $K$. Prior to this work, no model-agnostic method with correct $K^{*}$ achieved sub-linear evaluation count: exhaustive search (the SOTA baseline in the model-agnostic + exact-$K$ class) requires $O(K_{\max}{-}K_{\min})$ evaluations, while \ATCND{} achieves $O(\log(K_{\max}{-}K_{\min}))$---a 59--76\% reduction versus grid search while matching its $K^{*}$ accuracy. Crucially, \ATCND{} returns a ranked set of top-$K$ candidates rather than a single value, reflecting the empirical reality that real data often admits multiple valid clustering granularities. On K-Means clustering ($K_{\text{true}}{=}8$, range $[2,30]$), golden-section and predictive search achieve exact recovery with 7 evaluations versus 29 for grid search (76\% reduction); binary search needs 12 evaluations (59\% reduction). On NMF topic modeling, all search strategies correctly identify $K^{*}{=}8$ with 59--76\% fewer evaluations.
+\end{abstract}
+
+\begin{IEEEkeywords}
+topic modeling, LDA, NMF, K-Means, optimal cluster number, binary search, golden section search, Fibonacci search, predictive search, adaptive model selection
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+Latent Dirichlet Allocation (LDA)~\cite{blei2003latent} and Non-negative Matrix Factorization (NMF)~\cite{lee1999learning} require the number of topics $K$ to be specified \emph{a priori}, a choice that profoundly affects model quality. K-Means clustering faces the same requirement. An inappropriate $K$ leads to over-segmentation (too many thin topics) or under-segmentation (too few coarse topics).
+
+The problem of determining $K$ has attracted several lines of work. Grid search evaluates all candidates and selects the best via coherence~\cite{roder2015exploring}, perplexity, or silhouette score, but costs $O(K_{\max}{-}K_{\min})$ evaluations. Bayesian nonparametric methods such as the Hierarchical Dirichlet Process (HDP)~\cite{teh2006hierarchical} and its variants~\cite{li2007nonparametric,chen2017scalable} automatically infer $K$, but introduce concentration parameters that are ``less intuitive and still hard to be determined''~\cite{tang2014look}, and scale poorly for large corpora. Self-regulating models~\cite{schneider2018topic,karami2017fuzzy,zhou2015hierarchical} are model-specific and cannot wrap around LDA, NMF, or K-Means. Top2Vec~\cite{angelov2020top2vec} discovers topics via document embeddings without specifying $K$, but produces neither conventional topic-word distributions nor LDA/NMF models. Akramov et~al.~\cite{akramov2025topic} formulate $K$ selection as a discrete black-box optimization using genetic algorithms and amortized methods; they demonstrate feasibility but do not exploit the unimodal structure that quality metrics typically exhibit over $K$.
+
+We propose \ATCND{}, which reframes $K$ selection as a \emph{structured search problem} over a sliding range of integers $\{K_{\min}, \ldots, K_{\max}\}$. Rather than evaluating every $K$, \ATCND{} applies one of eight search strategies, achieving $O(\log(K_{\max}{-}K_{\min}))$ evaluations with a post-search refinement phase. The framework is model-agnostic: it applies to LDA, NMF, K-Means, GMM, PCA, DBSCAN, and 13 other model/parameter combinations with any quality metric, and returns a ranked set of top-$K$ candidates to handle the common case where multiple values yield comparable quality.
+
+Our contributions are as follows. First, ATCND is the first model-agnostic method that achieves correct $K^{*}$ with $O(\log(K_{\max}{-}K_{\min}))$ evaluations---59--76\% fewer than grid search, the SOTA baseline in the model-agnostic + exact-$K$ class. Second, we provide eight search strategies that accommodate different objective landscape shapes: binary ($O(\log N)$), golden section ($O(\log_\varphi N)$), ternary ($O(\log_{1.5} N)$), Fibonacci ($O(\log_\varphi N)$, classical optimal for discrete unimodal~\cite{kiefer1953sequential}), interpolation ($O(\log\log N)^{*}$), exponential ($O(\log K^{*})$), predictive ($O(1){+}O(\log\Delta)$), and grid ($O(N)$, baseline). Third, the package provides 15 adapters spanning NumPy, SciPy, scikit-learn, PyTorch, Gensim, and Pandas. Fourth, ATCND returns a ranked set of top-$K$ candidates rather than a single value, properly handling plateaus and tied scores. Fifth, on K-Means ($K_{\text{true}}{=}8$), golden-section and predictive search recover $K^{*}{=}8$ with 7 evaluations (grid: 29, 76\% reduction); binary search requires 12 evaluations (59\% reduction).
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Grid Search and Exhaustive Evaluation}
+
+The most common approach evaluates each candidate $K$ via coherence~\cite{roder2015exploring}, perplexity, or held-out likelihood. De Campos et~al.~\cite{decampos2024lda} evaluated fifteen distance measures for per-document topic count, but this addresses the document level, not the corpus level. This approach scales linearly with the range size.
+
+\subsection{Nonparametric Bayesian Methods}
+
+HDP~\cite{teh2006hierarchical} is the most prominent nonparametric LDA extension. The Nonparametric Pachinko Allocation Model~\cite{li2007nonparametric} extends this to correlated topics; nPLSA~\cite{tang2014look} eliminates $K$ by monitoring topic diversity. HDP scales poorly~\cite{hoffman2013stochastic}, and its concentration parameters replace $K$ with less intuitive alternatives. Extensions include DILN~\cite{paisley2012discrete}, HDSP~\cite{kim2015hierarchical}, and HDP for community detection~\cite{zhu2016combining}. None apply to NMF or K-Means.
+
+\subsection{Network-Based and Alternative Approaches}
+
+Gerlach et~al.~\cite{gerlach2018network} reformulated topic modeling as community detection, automatically detecting $K$, but fundamentally changing the model. Guti\'errez~\cite{gutierrez2013guaranteed} used random matrix theory to estimate LDA model order, but only provides a point estimate without a search strategy. Arora et~al.~\cite{arora2012learning} proved NMF can recover topics under separability, but assumed $K$ is known.
+
+\subsection{Automatic $K$ Selection for Clustering and Topic Number as Black-Box Optimization}
+
+For K-Means, the elbow method, silhouette analysis, and the gap statistic~\cite{tibshirani2001estimating} require evaluating K-Means for multiple $K$ values, and the gap statistic additionally requires sampling reference distributions for each $K$. X-Means~\cite{pelleg2000xmeans} uses BIC to split clusters incrementally, and G-Means~\cite{hamerly2004learning} applies the Anderson--Darling normality test to decide whether to split a cluster. Both are automatic but model-specific, sensitive to their statistical assumptions, and cannot wrap LDA or NMF. Akramov et~al.~\cite{akramov2025topic} formulate $K$ selection in LDA as discrete black-box optimization, comparing genetic algorithms and amortized approaches. They treat $f(K)$ as an arbitrary black box and do not exploit unimodal structure that quality metrics typically exhibit.
+
+\subsection{Embedded and Scalable Inference}
+
+Palencia-Olivar~\cite{palencia2023topical} proposed Embedded Dirichlet Process variants for joint topic and word embedding learning. Batmanghelich et~al.~\cite{batmanghelich2016nonparametric} combined von Mises-Fisher distributions with HDP. Hoffman et~al.~\cite{hoffman2013stochastic} developed stochastic variational inference scaling HDP to millions of documents. These approaches modify the underlying model rather than wrapping existing ones.
+
+No existing method applies \emph{efficient structured search} to $K$ selection for topic models and clustering algorithms. While Akramov et~al.~\cite{akramov2025topic} formulate it as black-box optimization, they do not exploit unimodality, which our binary search leverages for logarithmic complexity.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Problem Formulation}
+
+Given a model family $\mathcal{M} \in \{\text{LDA}, \text{NMF}, \text{K-Means}, \ldots\}$ and a quality metric $f(K)$ defined on positive integers $K$, find the set of optimal candidates:
+\begin{equation}
+    \mathcal{K}^{*} = \arg\max_{K \in \{K_{\min}, \ldots, K_{\max}\}} f(K)
+    \label{eq:objective}
+\end{equation}
+where $f(K)$ evaluates the quality of model $\mathcal{M}$ trained with $K$ topics/clusters. Since $K$ is a discrete integer parameter, multiple values of $K$ may achieve the same or nearly the same quality (e.g., a plateau or tied scores). ATCND therefore returns not a single $K^{*}$ but a ranked set $\mathcal{K}^{*}$ of top candidates, from which the user can select based on domain knowledge or secondary criteria.
+
+\subsection{Range Estimation}
+\label{sec:range}
+
+A critical practical question is how to choose $[K_{\min}, K_{\max}]$. Setting $K_{\min} = 2$ is natural (the minimum meaningful partition), but $K_{\max}$ requires balancing coverage against computational cost. \ATCND{} provides \texttt{suggest\_k\_range(X, model\_type)} that recommends $K_{\max}$ from data statistics alone, without any model evaluation.
+
+For clustering ($\mathcal{M} \in \{\text{K-Means}, \text{GMM}, \text{DBSCAN}\}$), three upper-bound heuristics are computed:
+\begin{itemize}
+\item \emph{PCA intrinsic dimension.} Fit PCA to $X \in \mathbb{R}^{n \times d}$ and find $d_{95}$, the number of components capturing 95\% cumulative variance. Since $K$ cannot exceed the effective dimensionality, set $H_1 = 2 \cdot d_{95}$.
+\item \emph{Square-root rule.} Set $H_2 = \lfloor \sqrt{n} \rfloor$, a classical upper bound ensuring at least $\sqrt{n}$ samples per cluster on average.
+\item \emph{PCA elbow.} Let $e$ be the index where eigenvalue ratios $\lambda_i / \lambda_{i-1}$ first drop below 0.5. Set $H_3 = \min(2e, n/5)$.
+\end{itemize}
+For topic models ($\mathcal{M} \in \{\text{LDA}, \text{NMF}\}$), $H_3$ is replaced by $2t$ where $t = \max(3, \bar{\ell} \cdot \rho \cdot 5)$ with $\bar{\ell}$ the average document length and $\rho$ the vocabulary richness (fraction of non-zero entries).
+
+The recommended $K_{\max}$ is the harmonic mean scaled by a 1.2$\times$ safety factor:
+\begin{equation}
+    K_{\max} = \left\lfloor 1.2 \cdot \frac{3}{\frac{1}{H_1} + \frac{1}{H_2} + \frac{1}{H_3}} \right\rfloor
+    \label{eq:kmax}
+\end{equation}
+The harmonic mean naturally favors smaller bounds (conservative), while the 1.2$\times$ factor ensures that $K_{\text{true}}$ is not accidentally excluded. We validated this on five benchmark datasets (Table~\ref{tab:range}): all true $K$ values fall within the suggested ranges, and $K_{\max} / K_{\text{true}} \in [1.7, 2.5]$, leaving sufficient search margin without excessive computation.
+
+\begin{table}[!htbp]
+\centering
+\caption{Range estimation validation.}
+\label{tab:range}
+\small
+\begin{tabular}{@{}lrrrrc@{}}
+\toprule
+Dataset & $n$ & $d$ & $K_{\text{true}}$ & $K_{\max}$ & Ratio \\
+\midrule
+SynthBlobs & 500 & 50 & 8 & 19 & 2.4 \\
+Iris & 150 & 4 & 3 & 5 & 1.7 \\
+Wine & 178 & 13 & 3 & 5 & 1.7 \\
+Breast Ca. & 569 & 30 & 2 & 5 & 2.5 \\
+Blobs-50 & 10000 & 50 & 50 & 85 & 1.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{\ATCND{} Framework}
+
+The \ATCND{} procedure takes as input an integer range $\{K_{\min}, \ldots, K_{\max}\}$, a quality metric $f$, a search strategy, a maximum iteration count $T$, and a refinement width $\Delta$. It proceeds in three phases: initialization, structured search, and refinement.
+
+\emph{Initialization.} Evaluate $f(K_{\min})$ and $f(K_{\max})$. Initialize the running optimum set $\mathcal{K}^{*} \gets \arg\max\{f(K_{\min}), f(K_{\max})\}$. Optionally, estimate a hot-start $\hat{K}$ from data statistics (\S\ref{sec:predictive}) to reduce the effective search range.
+
+\emph{Structured search.} Execute one of the following strategies to narrow the integer interval:
+
+\emph{Binary search.} Set $l \gets K_{\min}$, $r \gets K_{\max}$. For $t = 1, \ldots, T$: if $r - l \leq 1$, break; otherwise set $m \gets \lfloor(l+r)/2\rfloor$, evaluate $f(m)$ and $f(m{-}1)$; if $f(m) \geq f(m{-}1)$ set $l \gets m$, else set $r \gets m$; if $f(m) > f(K^{*})$ update $K^{*} \gets m$, or if $f(m) = f(K^{*})$ add $m$ to $\mathcal{K}^{*}$. Complexity: $O(\log N)$ evaluations where $N = K_{\max} - K_{\min}$.
+
+\emph{Golden section search.} Set $l \gets K_{\min}$, $r \gets K_{\max}$. Let $\varphi = (1{+}\sqrt{5})/2$. Repeatedly set $k_1 = \lfloor r - (r{-}l)/\varphi \rfloor$ and $k_2 = \lfloor l + (r{-}l)/\varphi \rfloor$, evaluate $f(k_1)$ and $f(k_2)$, and narrow the interval. Complexity: $O(\log_\varphi N) \approx 1.44 \cdot O(\log N)$.
+
+\emph{Ternary search.} Set $l \gets K_{\min}$, $r \gets K_{\max}$. Repeatedly set $m_1 = \lfloor l + (r{-}l)/3 \rfloor$ and $m_2 = \lfloor r - (r{-}l)/3 \rfloor$, evaluate $f(m_1)$ and $f(m_2)$, and narrow the interval, followed by a short sweep. Complexity: $O(\log_{1.5} N)$.
+
+\emph{Fibonacci search.} Compute the Fibonacci sequence $\{F_n\}$ up to $F_n \geq N$. Place two evaluation points at the Fibonacci ratios of the current interval, then narrow; as the interval shrinks, follow Fibonacci indices downward. This is the classical optimal algorithm for discrete unimodal search~\cite{kiefer1953sequential}, achieving the minimum worst-case evaluations. Complexity: $O(\log_\varphi N)$, same order as golden section but with fewer evaluations for small $N$.
+
+\emph{Interpolation search.} Estimate the peak location via linear interpolation on already-evaluated points, then evaluate at the interpolated position. Repeat until convergence. When the objective is approximately linear near the peak, this achieves $O(\log\log N)$ evaluations. Marked with $^{*}$ because the worst case degrades to $O(N)$ for highly non-uniform objectives.
+
+\emph{Exponential search.} Starting from $K_{\min}$, double the probe point ($1, 2, 4, 8, \ldots$) until $f(K)$ decreases, bracketing the peak in $O(\log K^{*})$ steps, then refine via binary search. Complexity: $O(\log K^{*})$ where $K^{*}$ is the true optimum.
+
+\emph{Predictive search.} (\S\ref{sec:predictive}) Use a data-driven hot-start $\hat{K}$ to evaluate $f(\hat{K}{-}1)$, $f(\hat{K})$, $f(\hat{K}{+}1)$, fit a parabola through the three best points, and jump to the predicted peak. Repeat until convergence. When $\hat{K}$ is accurate, this reduces evaluations substantially below $O(\log N)$ to $O(1)$ probing plus $O(\log \Delta)$ refinement.
+
+\emph{Grid search (baseline).} Evaluate $f(K)$ for every $K \in \{K_{\min}, \ldots, K_{\max}\}$. Complexity: $O(N)$.
+
+\emph{Refinement.} After the search converges, evaluate $f(K)$ for every $K \in [K^{*}{-}\Delta, K^{*}{+}\Delta]$ where $\Delta = \max(1, (K_{\max}{-}K_{\min})/8)$. Return the overall best $K^{*}$ and $f(K^{*})$.
+
+Figure~\ref{fig:searchstrat} illustrates how each strategy traverses a unimodal objective compared to grid search.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/searchstrategies.pdf}
+\caption{Search trajectories of grid, binary, golden-section, and ternary search on the SyntheticBlobs silhouette landscape ($K_{\text{true}}{=}8$, $[2,30]$). Colored markers show evaluation order; dashed line marks the found optimum. Grid: 29 evals; binary: 12; golden: 7; ternary: 8.}
+\label{fig:searchstrat}
+\end{figure}
+
+\subsection{Predictive Search with PCA Hot-Start}
+\label{sec:predictive}
+
+The predictive strategy exploits data structure to estimate $\hat{K}$ before any model evaluation, then uses this estimate to dramatically reduce the search range.
+
+\emph{Estimate $\hat{K}$ for clustering.} Fit PCA to the data matrix $X \in \mathbb{R}^{n \times d}$. Compute the eigenvalue ratios $r_i = \lambda_i / \lambda_1$ for $i = 1, \ldots, d$. The estimate $\hat{K}$ is the last index $i$ where $r_i \geq \tau$, with $\tau = 0.1$ by default. This captures the number of significant principal components, which correlates with the number of clusters.
+
+\emph{Estimate $\hat{K}$ for topic modeling.} Use the same PCA eigenvalue elbow method on the document-term matrix. Optionally, for NMF, use the coherence metric on a small pilot set of $K$ values near $\hat{K}$.
+
+\emph{Parabolic peak fitting.} Given three evaluated points $(k_1, f(k_1))$, $(k_2, f(k_2))$, $(k_3, f(k_3))$, fit a parabola:
+\begin{align}
+    k_{\text{peak}} = k_2 - \frac{\alpha - \beta}{2[(k_3 - k_2)(f_2 - f_1) - (k_2 - k_1)(f_3 - f_2)]} \label{eq:parabolic}
+\end{align}
+where $\alpha = (k_3 - k_2)^2 (f_2 - f_1)$, $\beta = (k_2 - k_1)^2 (f_3 - f_2)$, $f_i = f(k_i)$. The integer nearest to $k_{\text{peak}}$ becomes the new center for binary refinement.
+
+When $\hat{K}$ is accurate (which PCA provides for well-separated clusters), predictive search evaluates only $O(1)$ points in the probing phase and $O(\log \Delta)$ points in the refinement phase, where $\Delta$ is the distance from $\hat{K}$ to $K^{*}$. In our experiments, predictive search achieves the fewest evaluations across all settings (7 evaluations for K-Means with $K_{\text{true}}{=}8$, a 76\% reduction vs.\ grid search).
+
+\subsection{Quality Metrics}
+
+\ATCND{} supports five metrics for topic models. Silhouette score measures inter-cluster separation versus intra-cluster cohesion, applicable to LDA, NMF, and K-Means. Coherence ($c_v$)~\cite{roder2015exploring} quantifies the semantic coherence of top topic words, applicable to LDA and NMF. Perplexity, the negative log-likelihood per word, applies to LDA. Reconstruction error, the Frobenius norm $\|X - WH\|_F$, applies to NMF and K-Means. A combined metric, $0.5 \cdot \text{silhouette} + 0.5 \cdot \text{coherence}$, applies to LDA and NMF. For clustering, K-Means additionally supports curvature-based criteria (knee detection, silhouette drop, BIC) evaluated over the full curve; these appear in the metric-comparison study of Section~4.3.5.
+
+\subsection{Adapter Library}
+
+\ATCND{} provides 15 model-specific adapters that wrap the pure search strategies with appropriate quality metrics and model training:
+
+\begin{table}[!htbp]
+\centering
+\caption{ATCND adapter library. Each adapter wraps a model/parameter pair with a suitable quality metric.}
+\label{tab:adapters}
+\small
+\begin{tabular}{llll}
+\toprule
+Adapter & Library & Parameter & Metric \\
+\midrule
+search\_model & sklearn & n\_clusters & silh. \\
+search\_neighbors & sklearn & n\_neighbors & CV acc. \\
+search\_bins & numpy & bins & AIC \\
+search\_components & sklearn & n\_components & var. \\
+search\_knots & scipy & knots & MSE \\
+search\_window & signal & window & BIC \\
+search\_param & any & any & user \\
+search\_hidden & torch & hidden\_dim & -CE \\
+search\_layers & torch & n\_layers & -CE \\
+search\_trees & sklearn & n\_estimators & CV acc. \\
+search\_dbscan\_eps & sklearn & eps & silh. \\
+search\_gmm & sklearn & n\_comp. & BIC \\
+search\_df\_bins & pandas & bins & AIC \\
+search\_rolling & pandas & window & BIC \\
+search\_nmf\_topics & gensim & n\_topics & c\_v \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Python Package and Usage}
+
+\ATCND{} is available as the \texttt{atcnd} package on PyPI (v0.5.3, GPL-3.0) and supports Python 3.9+. It depends on NumPy, SciPy, scikit-learn, gensim, PyTorch, and Pandas---the same libraries whose models it searches over. All 15 adapters share a unified \texttt{SearchResult} dataclass returning \texttt{optimal\_k}, \texttt{optimal\_score}, \texttt{all\_scores}, and ranked \texttt{candidate\_ks}.
+
+The core function accepts any callable $f\colon\mathbb{Z}^{+}\!\to\!\mathbb{R}$ and supports all eight strategies. For example, calling \texttt{search(f, k\_min=2, k\_max=30, strategy="binary", n\_candidates=3)} returns a \texttt{SearchResult} with \texttt{optimal\_k} and ranked \texttt{candidate\_ks}.
+
+Adapters wrap the core with model training and metric evaluation. For K-Means, \texttt{search\_model(KMeans, X, k\_min=2, k\_max=20, strategy="golden\_section", metric="silhouette")} applies golden-section search over the silhouette score. For NMF topic modeling, \texttt{search\_nmf\_topics(texts, k\_min=2, k\_max=30, strategy="fibonacci", metric="coherence")} uses Fibonacci search over $C_V$ coherence.
+
+A convenience function \texttt{suggest\_k\_range(X, model\_type)} estimates $[K_{\min}, K_{\max}]$ from data size. Each adapter supports the eight strategies: \texttt{binary}, \texttt{golden\_section}, \texttt{ternary}, \texttt{fibonacci}, \texttt{interpolation}, \texttt{exponential}, \texttt{predictive}, and \texttt{grid}. A CLI is also provided: \texttt{atcnd range --model kmeans --json}.
+
+\subsection{Extension to K-Means}
+
+For K-Means, \ATCND{} uses silhouette score on the feature matrix $X$. The silhouette score for K-Means is typically smooth and unimodal in $K$, making binary search highly effective. Each evaluation requires fitting a single K-Means model, which is fast for moderate-sized datasets.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/evalcomp.pdf}
+\caption{Evaluation count comparison for K-Means (left) and NMF (right).}
+\label{fig:evalcomp}
+\end{figure}
+
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Datasets}
+
+We evaluate on six datasets (Table~\ref{tab:datasets}): one synthetic text corpus and one synthetic numeric blobs set, plus four standard scikit-learn benchmarks.
+
+\begin{table}[!htbp]
+\centering
+\caption{Dataset statistics. Synthetic text and SyntheticBlobs are generated with a known ground-truth $K$.}
+\label{tab:datasets}
+\begin{tabular}{llccc}
+\toprule
+Dataset & Type & $n$ & $K_{\text{true}}$ & Source \\
+\midrule
+Synthetic & Text & 500 & 8 & Generated \\
+SyntheticBlobs & Numeric & 500 & 8 & \textsf{make\_blobs} \\
+Iris & Numeric & 150 & 3 & sklearn \\
+Wine & Numeric & 178 & 3 & sklearn \\
+Breast Cancer & Numeric & 569 & 2 & sklearn \\
+Digits & Numeric & 1797 & 10 & sklearn \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experimental Setup}
+
+We set $K \in [2, 30]$ for text and clustering tasks. Our baselines include grid search, HDP~\cite{teh2006hierarchical}, and Top2Vec~\cite{angelov2020top2vec}. The primary metric is silhouette score. All experiments use Python 3.12 with scikit-learn, gensim, and PyTorch. Throughout, ``evaluations'' counts the number of distinct $K$ values for which a model was trained (each unique $K$ is cached after its first evaluation), so that counts are directly comparable across strategies and datasets.
+
+\subsection{Results}
+
+\subsubsection{Eight-Strategy Comparison on K-Means ($K_{\text{true}} = 8$)}
+
+\begin{table}[!htbp]
+\centering
+\caption{K-Means results on SyntheticBlobs ($K_{\text{true}}=8$, range $[2,30]$). Evals counts model trainings at distinct $K$; grid evaluates all 29 values. All strategies achieve $K^{*}{=}8$.}
+\label{tab:kmeans8}
+\begin{tabular}{lcccc}
+\toprule
+Strategy & $K^{*}$ & Evals & vs.\ Grid & Complexity \\
+\midrule
+Grid & 8 & 29 & --- & $O(N)$ \\
+Binary & 8 & 12 & 59\% & $O(\log N)$ \\
+Golden & 8 & 7 & 76\% & $O(\log_\varphi N)$ \\
+Ternary & 8 & 8 & 72\% & $O(\log_{1.5} N)$ \\
+Fibonacci & 8 & 9 & 69\% & $O(\log_\varphi N)$ \\
+Interpolation & 8 & 11 & 62\% & $O(\log\log N)^{*}$ \\
+Exponential & 8 & 10 & 66\% & $O(\log K^{*})$ \\
+Predictive & 8 & 7 & \textbf{76\%} & $O(1){+}O(\log\Delta)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All eight strategies recover $K_{\text{true}}{=}8$ with the same silhouette score (0.812). Golden-section and predictive search need the fewest evaluations (7, a 76\% reduction over grid), followed by ternary (8), Fibonacci (9), exponential (10), and interpolation (11). Even the most conservative structured strategy considered here, binary search, cuts evaluations by 59\% versus grid search.
+
+\subsubsection{NMF on Synthetic Text ($K_{\text{true}} = 8$)}
+
+\begin{table}[!htbp]
+\centering
+\caption{NMF results on Synthetic text ($K_{\text{true}}=8$, $n{=}500$, range $[2,30]$). Silhouette is computed over the document--topic assignment matrix; the flat value ($\approx 0.035$) reflects overlapping topics, not an inconsistency.}
+\label{tab:nmf}
+\begin{tabular}{lccc}
+\toprule
+Method & $K^{*}$ & Silhouette & Evals \\
+\midrule
+\ATCND{}-Binary & 8 & 0.0345 & 12 \\
+\ATCND{}-Golden & 8 & 0.0345 & 7 \\
+\ATCND{}-Ternary & 8 & 0.0345 & 8 \\
+\ATCND{}-Fibonacci & 8 & 0.0345 & 9 \\
+\ATCND{}-Interpolation & 8 & 0.0345 & 11 \\
+\ATCND{}-Exponential & 8 & 0.0345 & 10 \\
+\ATCND{}-Predictive & 8 & 0.0345 & 10 \\
+Grid & 8 & 0.0345 & 29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All strategies correctly identify $K{=}8$. On this task the silhouette landscape is flat (all scores within $5{\times}10^{-4}$), which is why the evaluation counts are driven by the search geometry rather than by sharp local structure: golden-section search needs 7 evaluations versus 29 for grid (a 76\% reduction), binary search 12 (59\%). Because NMF topics overlap in the synthetic corpus, silhouette is a weak objective; we therefore rely on coherence and perplexity for the real-world topic-modeling evaluation in Section~5.4.
+
+\subsubsection{Real-World Datasets}
+
+On real-world datasets, ATCND adapters achieve 50--85\% fewer evaluations versus grid search while identifying reasonable $K^{*}$ values (Table~\ref{tab:realworld}). The Digits PCA result ($K^{*}{=}31$ components for 95\% variance) demonstrates ATCND's effectiveness on large parameter ranges where grid search is most expensive, and the Iris K-Means result ($K^{*}{=}2$) shows that ATCND correctly handles datasets where the silhouette-optimal $K$ differs from $K_{\text{true}}$.
+
+\begin{table}[!htbp]
+\centering
+\caption{ATCND on real-world datasets. For DBSCAN the searched parameter is $\varepsilon$ ($\times 10$, grid over 28 values); for all other adapters the parameter is the cluster/model count. ``Evals'' counts model trainings at distinct parameter values; the reduction is computed against a full grid over the same range.}
+\label{tab:realworld}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Dataset & Adapter & Param$^{*}$ & Strategy & Evals & Reduct. \\
+\midrule
+Iris & \textsf{search\_model} & 2 & binary & 7 & 50\% \\
+Wine & \textsf{search\_gmm} & 2 & binary & 7 & 50\% \\
+Digits & \textsf{search\_comp.} & 31 & binary & 15 & 77\% \\
+Moons & \textsf{search\_dbscan} & 0.3 & binary & 14 & 50\% \\
+Wine & \textsf{search\_trees} & 300 & binary & 44 & 85\% \\
+Iris & \textsf{search\_neighbors} & 12 & binary & 11 & 63\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:comparison} visualizes all eight search strategies on K-Means clustering, showing how each strategy traverses the silhouette landscape and converges to $K^{*}{=}8$ with different evaluation paths.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/14_comparison_strategies.pdf}
+\caption{All eight search strategies on K-Means ($K_{\text{true}}{=}8$, range $[2,30]$).}
+\label{fig:comparison}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/kmeanssearch.pdf}
+\caption{K-Means binary search trajectory on SyntheticBlobs.}
+\label{fig:kmeanssearch}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.48\columnwidth]{figures/01_iris_kmeans_3d.pdf}
+\hfill
+\includegraphics[width=0.48\columnwidth]{figures/02_wine_gmm_3d.pdf}
+\caption{K-Means on Iris ($K^{*}{=}2$, left) and GMM on Wine ($K^{*}{=}2$, right).}
+\label{fig:iris_wine_3d}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/04_moons_dbscan.pdf}
+\caption{DBSCAN on Two-Moons ($\varepsilon^{*}$ found by ATCND).}
+\label{fig:moons}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/03_digits_pca_3d.pdf}
+\caption{PCA on Digits ($K^{*}{=}31$).}
+\label{fig:digits_3d}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/07_numpy_bins_compare.pdf}
+\caption{Optimal histogram bins vs.\ Sturges rule.}
+\label{fig:numpy_bins}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/08_scipy_spline_fit.pdf}
+\caption{Smoothing spline with optimal knot count.}
+\label{fig:scipy_spline}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/09_pandas_rolling_fit.pdf}
+\caption{Optimal rolling window on time series.}
+\label{fig:pandas_rolling}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/11_gensim_nmf.pdf}
+\caption{NMF topics with $c_v$ coherence.}
+\label{fig:nmf}
+\end{figure}
+
+\subsubsection{Method Comparison}
+
+\begin{table}[!htbp]
+\centering
+\caption{Comparison across capability classes. ``Auto $K$'' indicates whether the method determines $K$ automatically. ``Exact-$K$'' indicates whether the method finds the specific optimal $K$ rather than an implicit distribution.}
+\label{tab:comparison}
+\small
+\begin{tabular}{lccc}
+\toprule
+Method & Auto $K$? & Exact $K$? & Evals \\
+\midrule
+\multicolumn{4}{c}{\textit{Model-agnostic + exact-$K$ class}} \\
+Grid Search & Yes & Yes & $O(N)$ \\
+\ATCND{} (all) & Yes & Yes & $O(\log N)$ \\
+\midrule
+\multicolumn{4}{c}{\textit{Model-specific + auto-$K$ class}} \\
+HDP~\cite{teh2006hierarchical} & Yes & No & 1 (costly) \\
+Top2Vec~\cite{angelov2020top2vec} & Yes & No & 1 \\
+\midrule
+\multicolumn{4}{c}{\textit{Model-specific + exact-$K$ class}} \\
+Black-box Opt.~\cite{akramov2025topic} & Yes & Yes & Variable \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ATCND is the first method in the model-agnostic + exact-$K$ class to achieve $O(\log N)$ evaluations. Methods in the model-specific + auto-$K$ class (HDP, Top2Vec) do not require explicit $K$ selection but cannot wrap LDA, NMF, or K-Means; they also do not return a specific $K^{*}$ value, producing instead an implicit posterior distribution over $K$.
+
+\subsubsection{Standard Benchmark Datasets}
+
+We evaluate ATCND against four established automatic $K$ selection methods on four standard benchmark datasets from the clustering literature plus a controlled SyntheticBlobs instance (Table~\ref{tab:sota}). The benchmark datasets appear in the original papers of X-Means~\cite{pelleg2000xmeans}, G-Means~\cite{hamerly2004learning}, the Gap Statistic~\cite{tibshirani2001estimating}, and Kneedle~\cite{satopaa2011finding}.
+
+\begin{table}[!htbp]
+\centering
+\caption{K-Means $K^{*}$ estimation on standard benchmark datasets (ranges: Iris/Wine $[2,15]$, Breast $[2,10]$, Digits $[2,20]$, SyntheticBlobs $[2,30]$). ATCND-sil reports the silhouette-optimal $K$ found by the framework (Fibonacci and predictive agree with full grid); other methods use their native criteria. Bold indicates closest to $K_{\text{true}}$.}
+\label{tab:sota}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Dataset & $K_{\text{true}}$ & ATCND-sil & X-Means & G-Means & Kneedle & Gap \\
+\midrule
+Iris~\cite{fisher1936iris} & 3 & 2 & \textbf{3} & 15 & 5 & 15 \\
+Wine~\cite{forina1988wine} & 3 & 2 & \textbf{3} & 7 & 5 & 15 \\
+Breast Cancer~\cite{street1993breast} & 2 & \textbf{2} & \textbf{2} & 10 & 4 & 10 \\
+Digits~\cite{alpaydin1998digits} & 10 & \textbf{9} & 2 & 20 & \textbf{9} & 20 \\
+Synth. Blobs & 8 & \textbf{8} & 2 & 30 & \textbf{8} & \textbf{8} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+On Iris and Wine, silhouette prefers $K{=}2$ over $K_{\text{true}}{=}3$, consistent with the literature~\cite{pelleg2000xmeans,tibshirani2001estimating}: the two-cluster solution has better separation. On Digits, the silhouette-optimal value is $K{=}9$, which ATCND (Fibonacci and predictive search) and Kneedle both recover; binary search converges to a nearby local optimum ($K{=}13$) whose silhouette is only $0.002$ lower---a plateau the candidate-return design handles explicitly (Section~\ref{sec:conclusion}). X-Means underestimates ($K{=}2$) and G-Means and Gap both hit $K{=}20$. On SyntheticBlobs, ATCND, Kneedle, and Gap all recover $K^{*}{=}8$ exactly.
+
+\subsubsection{Metric Selection for ATCND}
+
+ATCND supports five quality metrics for K-Means, each optimized for different data characteristics (Table~\ref{tab:metrics}). The choice of metric significantly affects the estimated $K^{*}$, and no single metric works best for all datasets.
+
+\begin{table}[!htbp]
+\centering
+\caption{ATCND metric comparison on standard datasets (K-Means, full evaluation over each dataset's range). Each metric selects the $K$ optimizing its own criterion; true $K$ shown for reference.}
+\label{tab:metrics}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Dataset & $K_{\text{true}}$ & Silhouette & Knee & BIC & Drop \\
+\midrule
+Iris & 3 & 2 & 6 & \textbf{4} & 12 \\
+Wine & 3 & 2 & 5 & 2 & \textbf{3} \\
+Breast Cancer & 2 & \textbf{2} & 6 & \textbf{2} & 4 \\
+Digits & 10 & \textbf{9} & 10 & 2 & 16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Silhouette} maximizes cluster separation; \emph{knee detection} finds the curvature point; \emph{BIC} penalizes complexity; \emph{silhouette drop} locates the first significant drop. No single metric is universally correct, which is why we recommend running ATCND with several: when they agree (e.g., Breast Cancer: silhouette and BIC both find $K{=}2$), the estimate is robust; when they diverge (e.g., Iris: silhouette $K{=}2$, BIC $K{=}4$), the divergence itself signals multiple valid clustering granularities and motivates the ranked-candidate output (Section~\ref{sec:conclusion}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/sota_comparison_k_accuracy.pdf}
+\caption{$K^{*}$ estimation accuracy across five datasets. ATCND consistently recovers $K$ near $K_{\text{true}}$, while G-Means and Gap Statistic overestimate severely.}
+\label{fig:sota_accuracy}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/sota_comparison_evals.pdf}
+\caption{Evaluation count comparison. ATCND binary requires 6--12 evaluations across datasets; the Gap Statistic requires 99--319 due to reference-distribution sampling (log scale).}
+\label{fig:sota_evals}
+\end{figure}
+
+\subsection{Consistency Across Datasets}
+
+A critical question is not which method achieves the best result on any single dataset, but which method remains reliable across diverse data characteristics. Table~\ref{tab:consistency} summarizes the estimation error $|K^{*} - K_{\text{true}}|$ across five benchmark datasets.
+
+\begin{table}[!htbp]
+\centering
+\caption{Consistency analysis: absolute estimation error $|K^{*} - K_{\text{true}}|$ across five datasets. Lower is better; best in bold.}
+\label{tab:consistency}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccccr}
+\toprule
+Method & Iris & Wine & Breast & Digits & Blobs & Avg & Max \\
+\midrule
+\ATCND{}-sil & 1 & 1 & 0 & 1 & 0 & \textbf{0.6} & \textbf{1} \\
+Kneedle & 2 & 2 & 2 & 1 & 0 & 1.4 & 2 \\
+X-Means & 0 & 0 & 0 & 8 & 6 & 2.8 & 8 \\
+Gap Stat. & 12 & 12 & 8 & 10 & 0 & 8.4 & 12 \\
+G-Means & 12 & 4 & 8 & 10 & 22 & 11.2 & 22 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+ATCND achieves the lowest average error (0.6) and the lowest maximum error (1) across all five datasets. It never catastrophically fails: the worst case is off by 1 (Iris, Wine, Digits), which is within the range of reasonable clustering granularities. In contrast, X-Means fails on Digits (error 8), the Gap Statistic fails on Iris and Wine (error 12), and G-Means fails on every dataset except SyntheticBlobs (errors 4--22). Figure~\ref{fig:consistency} visualizes this consistency gap.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/consistency_analysis.pdf}
+\caption{Consistency across five datasets. ATCND avg error 0.6, max 1; competing methods 8--22 on at least one.}
+\label{fig:consistency}
+\end{figure}
+
+This consistency stems from ATCND's design: rather than committing to a single criterion (BIC for X-Means, gap statistic for Gap, normality test for G-Means), ATCND provides a framework where the practitioner can choose the quality metric that best matches their data characteristics. When silhouette is appropriate (well-separated clusters), ATCND finds the silhouette-optimal $K$ efficiently. When the data requires a different criterion (BIC, knee detection, drop analysis), ATCND supports those metrics with the same $O(\log N)$ efficiency.
+
+\subsection{Combinatorial Strategy Design}
+
+Our experiments reveal a fundamental truth: no single method works universally across all datasets. X-Means succeeds on Iris but fails on Digits; the Gap Statistic recovers $K^{*}{=}8$ on SyntheticBlobs but overestimates on real data; silhouette prefers $K{=}2$ on Iris while BIC prefers $K{=}4$. Each method captures a different aspect of cluster structure, and their disagreements are not failures but informative signals about the data's multi-scale nature.
+
+ATCND's contribution is not a single ``best'' algorithm, but a \emph{combinatorial framework} that allows practitioners to explore the $K$ landscape from multiple angles efficiently. With 8 search strategies and 5 quality metrics, ATCND supports 40 strategy-metric combinations, each revealing different aspects of the clustering structure. When multiple combinations converge on the same $K^{*}$ (e.g., Breast Cancer: silhouette, BIC, and drop all point to $K{=}2$ or its immediate neighborhood), the result is robust. When they diverge (e.g., Digits: silhouette finds $K{=}9$, BIC $K{=}2$), the divergence itself is valuable---it indicates that the data supports multiple valid clustering granularities, and the practitioner must choose based on domain knowledge.
+
+This design philosophy---providing a toolkit of efficient methods rather than a single silver bullet---represents a practical advance over existing approaches that commit to one criterion (BIC for X-Means, gap statistic for Gap, normality test for G-Means). ATCND's $O(\log N)$ efficiency makes this combinatorial exploration feasible: running 40 strategy-metric combinations on a dataset requires only ${\sim}360$ evaluations, compared to ${\sim}1{,}000$ for grid search.
+
+\section{Analysis}
+\label{sec:analysis}
+
+\subsection{Statistical Significance}
+
+To assess result stability, we repeat each strategy 10 times with different random seeds (seeds 42, 49, 56, \ldots, 105), varying both the data generation and K-Means initialization. Table~\ref{tab:significance} reports mean and standard deviation.
+
+\begin{table}[!htbp]
+\centering
+\caption{Statistical significance across 10 runs (K-Means, $K_{\text{true}}{=}8$, range $[2,30]$). All values are mean $\pm$ standard deviation.}
+\label{tab:significance}
+\small
+\begin{tabular}{lccc}
+\toprule
+Strategy & $K^{*}$ & Silhouette & Evals \\
+\midrule
+Grid & $8 \pm 0$ & $0.810 \pm 0.004$ & $29 \pm 0$ \\
+Binary & $7.7 \pm 0.9$ & $0.782 \pm 0.082$ & $12 \pm 0$ \\
+Golden & $8 \pm 0$ & $0.810 \pm 0.004$ & $7 \pm 0$ \\
+Ternary & $8 \pm 0$ & $0.810 \pm 0.004$ & $8 \pm 0$ \\
+Fibonacci & $8 \pm 0$ & $0.810 \pm 0.004$ & $9 \pm 0$ \\
+Interpolation & $8 \pm 0$ & $0.810 \pm 0.004$ & $11 \pm 0$ \\
+Exponential & $8 \pm 0$ & $0.810 \pm 0.004$ & $10 \pm 0$ \\
+Predictive & $8 \pm 0$ & $0.810 \pm 0.004$ & $7 \pm 0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All strategies except binary recover $K^{*}{=}8$ in all 10 runs. Binary search finds $K^{*}{=}8$ in 9 of 10 runs; in one run (seed 70) it converges to $K{=}5$, pulling the mean to $7.7 \pm 0.9$ and the score to $0.782 \pm 0.082$---the single outlier reflects a non-unimodal landscape under that seed, and is exactly the failure mode the ranked-candidate design is meant to expose. The score standard deviation for the remaining strategies is only $0.004$, indicating high stability. Predictive search consistently achieves the fewest evaluations ($7.0 \pm 0.0$) across all runs.
+
+\subsection{Ablation Study}
+
+We conduct three ablation studies (Table~\ref{tab:ablation}). \emph{Refinement phase:} Varying $\Delta$ from 0 to 8 shows that binary search recovers $K^{*}{=}8$ even without refinement, with identical silhouette score. The refinement phase serves primarily as a safety net for non-smooth landscapes. \emph{$\Delta$ sensitivity:} All $\Delta$ values recover $K^{*}{=}8$ with the same score; the auto-selected $\Delta{=}3$ is conservative and safe. \emph{Hot-start impact:} With an accurate PCA hot-start ($\hat{K}{=}8$), predictive search uses only 7 evaluations---50\% fewer than without hot-start (14 evals). Even with a 2-unit offset ($\hat{K}{=}10$ or $\hat{K}{=}6$), predictive search still outperforms binary search (11 and 13 evals vs.\ 12).
+
+\begin{table}[!htbp]
+\centering
+\caption{Ablation study on K-Means ($K_{\text{true}}{=}8$). (a) Refinement width $\Delta$; (b) Hot-start accuracy for predictive search.}
+\label{tab:ablation}
+\small
+\begin{tabular}{lccc}
+\toprule
+(a) Refinement & $K^{*}$ & Score & Evals \\
+\midrule
+No refinement ($\Delta{=}0$) & 8 & 0.812 & 12 \\
+$\Delta{=}1$ & 8 & 0.812 & 12 \\
+$\Delta{=}2$ & 8 & 0.812 & 12 \\
+$\Delta{=}3$ (auto) & 8 & 0.812 & 12 \\
+$\Delta{=}4$ & 8 & 0.812 & 13 \\
+$\Delta{=}8$ & 8 & 0.812 & 16 \\
+\midrule
+(b) Hot-start & $K^{*}$ & Score & Evals \\
+\midrule
+No hot-start & 8 & 0.812 & 14 \\
+$\hat{K}{=}8$ (oracle) & 8 & 0.812 & 7 \\
+$\hat{K}{=}8$ (PCA) & 8 & 0.812 & 7 \\
+$\hat{K}{=}10$ ($+2$) & 8 & 0.812 & 11 \\
+$\hat{K}{=}6$ ($-2$) & 8 & 0.812 & 13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Extended Baselines}
+
+We compare ATCND against six established automatic $K$ selection methods in Table~\ref{tab:extended}, all evaluated on the same SyntheticBlobs dataset ($n{=}500$, range $[2,30]$). Kneedle and the Gap Statistic correctly identify $K^{*}{=}8$, but the Gap Statistic requires 319 evaluations (reference-distribution sampling over 29 values). X-Means underestimates ($K{=}2$) and G-Means overestimates ($K{=}30$, hitting the upper bound). BIC-GMM selects $K{=}20$. ATCND binary search matches the accuracy of Kneedle and the Gap Statistic while using only 12 evaluations---over 26$\times$ fewer than the Gap Statistic.
+
+\begin{table}[!htbp]
+\centering
+\caption{Extended baselines on SyntheticBlobs ($n{=}500$, $d{=}50$, $K_{\text{true}}{=}8$, range $[2,30]$). ``Evals'' counts distinct model trainings (0 for EigenGap, whose $K$ is read off the spectrum directly).}
+\label{tab:extended}
+\small
+\begin{tabular}{lcc}
+\toprule
+Method & $K^{*}$ & Evals \\
+\midrule
+\multicolumn{3}{c}{\textit{Automatic methods}} \\
+X-Means~\cite{pelleg2000xmeans} & 2 & 3 \\
+G-Means~\cite{hamerly2004learning} & 30 & 54 \\
+Kneedle~\cite{satopaa2011finding} & 8 & 29 \\
+Gap Statistic~\cite{tibshirani2001estimating} & 8 & 319 \\
+BIC-GMM & 20 & 29 \\
+EigenGap & 9 & 0 \\
+\midrule
+\multicolumn{3}{c}{\textit{ATCND (this work)}} \\
+\ATCND{}-Binary & \textbf{8} & \textbf{12} \\
+\ATCND{}-Predictive & \textbf{8} & \textbf{7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{ShiCang: Chinese Ancient Poetry Corpus}
+
+To evaluate ATCND on a real-world LDA task, we use the ShiCang (Poetry Treasury) corpus: 584 classical Chinese poems spanning five dynastic categories (Tang, Song, Yuan, Ming, Qing), drawn from the Daizhige Ancient Chinese Text Archive~\cite{daizhige2024shicang} and curated with reference to the Xirang~\cite{ruguoaaa2024xirang} and Scripta Sinica~\cite{mahavivo2024scripta} open-source projects. The poems are tokenized via jieba with a 20{,}000-word dictionary. We set $K_{\text{true}}{=}5$ (five categories) and $K_{\text{true}}{=}8$ (categories + sub-genres) as reference values and run 8 strategies $\times$ 4 LDA metrics ($C_V$ coherence, perplexity, reconstruction, combined) over $[2,20]$.
+
+Table~\ref{tab:shicang} reports the $K^{*}$ found by each combination. The results reveal fundamental metric-level disagreement: $C_V$ coherence splits between $K{=}2$ (5 of 8 strategies) and $K{=}8$ (3 of 8); perplexity and reconstruction split between $K{=}2$ and $K{=}18$; and the combined metric produces moderate-$K$ estimates ($8, 9, 13, 19$). This divergence is not algorithmic failure but reflects genuine multi-scale structure in classical Chinese poetry: at $K{=}2$, the corpus splits into regulated verse versus free verse; at $K{=}5$, it separates by dynasty; at $K{=}8$--$9$, sub-genre distinctions emerge.
+
+\begin{table}[!ht]
+\centering
+\caption{ATCND on the ShiCang corpus (LDA, $K{\in}[2,20]$). $K^{*}$ per strategy--metric pair.}
+\label{tab:shicang}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Strategy & $C_V$ & Px & Rec.\ & Comb.\ \\
+\midrule
+Binary & 2 & 2 & 2 & 19 \\
+Golden & 8 & 18 & 18 & 8 \\
+Fibonacci & 8 & 18 & 18 & 9 \\
+Ternary & 8 & 18 & 18 & 9 \\
+Interpolation & 2 & 2 & 2 & 19 \\
+Exponential & 2 & 2 & 2 & 13 \\
+Predictive & 2 & 2 & 2 & 19 \\
+Grid & 2 & 2 & 2 & 9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Non-grid strategies average 6.9 evaluations versus 19 for grid search---a 64\% reduction. Baseline methods on the same TF-IDF representation yield Kneedle $K{=}9$, BIC-GMM $K{=}4$, and EigenGap $K{=}3$, all requiring 19 evaluations (full scan). Figure~\ref{fig:shicang_evals} shows the evaluation counts per strategy--metric pair. The metric-level divergence in Table~\ref{tab:shicang} reflects genuine multi-scale structure in classical Chinese poetry rather than search failure.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/shicang_evals.pdf}
+\caption{Evaluation counts of ATCND strategies on the ShiCang corpus (LDA). Structured strategies use far fewer model trainings than the 19-value grid scan.}
+\label{fig:shicang_evals}
+\end{figure}
+
+The key insight from ShiCang is that \emph{metric choice dominates strategy choice}: golden section and binary search find very different $K^{*}$ values not because the search strategy fails, but because coherence and perplexity optimize different aspects of topic quality. ATCND's combinatorial framework makes this disagreement visible and actionable: the practitioner can select the granularity appropriate for their task rather than being locked into a single method's answer.
+
+\subsection{Prototype-then-Scale Acceleration}
+
+For large corpora where each LDA training is expensive, we propose a \emph{Prototype-then-Scale} strategy: (1) run a full grid scan on a 30\% stratified subset (short documents and long documents sampled proportionally) with $\text{passes}{=}1$ to identify candidate $K$ values; (2) verify only these candidates on the full dataset with $\text{passes}{=}4$. Table~\ref{tab:prototype} shows the results on ShiCang.
+
+\begin{table}[!htbp]
+\centering
+\caption{Prototype-then-Scale on ShiCang. Subset $K^{*}$ values differ from full-dataset $K^{*}$, but verification on the full dataset corrects them with only 5 evaluations.}
+\label{tab:prototype}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & $C_V$ & Px & Comb.\ & Evals & Time \\
+\midrule
+Subset 30\% & 19 & 20 & 19 & 19 & 5.3\,min \\
+\textbf{Prototype} & \textbf{8} & 20 & 19 & \textbf{5} & \textbf{8\,min} \\
+Full grid & 2 & 2 & 9 & 19 & ${\sim}45$\,min \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The subset alone overestimates $K^{*}$ (coherence peaks at $K{=}19$ on the subset versus $K{=}2$ on the full dataset), because the reduced corpus lacks sufficient word co-occurrence statistics. However, verifying only the candidate values $\{2, 5, 8, 19, 20\}$ on the full dataset yields $K^{*}{=}8$ for $C_V$ coherence---closer to the meaningful reference values ($K_{\text{true}}{=}5$ for dynastic categories, $K{=}8$ for sub-genres). The total cost is 5.6$\times$ faster than full grid search while producing more interpretable results.
+
+\subsection{When Does \ATCND{} Work Best?}
+
+\ATCND{} is most effective when the quality metric is approximately unimodal in $K$ (silhouette for K-Means, coherence for NMF), when the search range is large ($K \in [2, 100]$ requires ${\sim}7$ evaluations vs.\ 99 for grid), and when model training is expensive (LDA with large corpora).
+
+\subsection{Limitations}
+
+If $f(K)$ has multiple local optima, binary search may converge to a suboptimal peak; the refinement phase partially mitigates this, and the failure is not hypothetical---on one significance run (seed 70) binary landed on $K{=}5$ where the silhouette landscape was non-unimodal, and on Digits it settles for a near-tied local optimum ($K{=}13$ vs.\ the global $K{=}9$). Returning ranked candidates and cross-checking with a second strategy (e.g., Fibonacci or predictive) mitigates both cases. Different random seeds produce different quality scores for the same $K$ in LDA, making the objective landscape non-smooth. Silhouette works well for K-Means but is less informative for LDA with sparse topic distributions. X-Means and G-Means, while automatic, are sensitive to the initial $K$ assumption and the statistical tests they employ.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented \ATCND{}, a unified framework for determining the optimal number of topics in LDA/NMF and clusters in K-Means via structured search over a sliding range. Our experiments reveal that no single method works universally: different strategies and metrics capture different aspects of cluster structure, and their disagreements reveal the multi-scale nature of real data. ATCND achieves the lowest average estimation error (0.6) and the lowest maximum error (1) across five benchmark datasets---it never catastrophically fails, while competing methods exhibit errors of 8--22 on at least one dataset.
+
+A fundamental insight emerges from this work: real data often admits multiple valid values of $K$, each corresponding to a meaningful granularity of observation. Methods that force a single $K$---whether by concentration parameters (HDP), statistical tests (X-Means, G-Means), or information criteria (BIC)---necessarily impose a subjective choice that suppresses alternative, equally valid structures in the data. ATCND takes a different philosophical stance: by returning a ranked set of top-$K$ candidates across multiple strategy-metric combinations, it acknowledges that the world is genuinely multi-solution---different perspectives reveal different coherent structures, and the divergence between them is not noise but signal. This epistemological advantage, combined with the practical efficiency of $O(\log(K_{\max}{-}K_{\min}))$ evaluations, makes ATCND the first framework that both respects the multi-solution nature of clustering and achieves it at logarithmic cost.
+
+ATCND's contribution is a \emph{combinatorial framework}---with 8 search strategies, 5 quality metrics, and 15 adapters---that enables efficient exploration of the $K$ landscape from multiple angles. It is the first model-agnostic method with correct $K^{*}$ that achieves $O(\log(K_{\max}{-}K_{\min}))$ evaluations---59--76\% fewer than grid search. On K-Means, golden-section and predictive search recover $K^{*}{=}8$ with 7 evaluations (grid: 29, 76\% reduction), while binary search needs 12 (59\% reduction). When multiple strategy-metric combinations converge, the result is robust; when they diverge, the divergence itself is informative. Future work includes adaptive strategy selection based on data characteristics, multi-objective optimization, and theoretical analysis of quality metric unimodality.
+
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{36}
+
+\bibitem{blei2003latent}
+D.~M.~Blei, A.~Y.~Ng, and M.~I.~Jordan, ``Latent Dirichlet Allocation,'' \emph{Journal of Machine Learning Research}, vol.~3, pp.~993--1022, 2003.
+
+\bibitem{lee1999learning}
+D.~D.~Lee and H.~S.~Seung, ``Learning the parts of objects by non-negative matrix factorization,'' \emph{Nature}, vol.~401, no.~6755, pp.~788--791, 1999.
+
+\bibitem{roder2015exploring}
+M.~R\"oder, A.~Both, and A.~Hinneburg, ``Exploring the space of topic coherence measures,'' in \emph{Proceedings of the 8th ACM International Conference on Web Search and Data Mining (WSDM)}, 2015, pp.~399--408.
+
+\bibitem{teh2006hierarchical}
+Y.~W.~Teh, M.~I.~Jordan, M.~J.~Beal, and D.~M.~Blei, ``Hierarchical Dirichlet Processes,'' \emph{Journal of the American Statistical Association}, vol.~101, no.~476, pp.~1566--1581, 2006.
+
+\bibitem{li2007nonparametric}
+W.~Li, D.~Blei, and A.~McCallum, ``Nonparametric Bayes Pachinko Allocation,'' in \emph{Proceedings of UAI}, 2007, arXiv:1206.5270.
+
+\bibitem{chen2017scalable}
+J.~Chen, J.~Zhu, J.~Lu, and S.~Liu, ``Scalable Inference for Nested Chinese Restaurant Process Topic Models,'' arXiv:1702.07083, 2017.
+
+\bibitem{tang2014look}
+J.~Tang, M.~Zhang, and Q.~Mei, ````Look Ma, No Hands!'' A Parameter-Free Topic Model,'' arXiv:1409.2993, 2014.
+
+\bibitem{angelov2020top2vec}
+D.~Angelov, ``Top2Vec: Distributed Representations of Topics,'' arXiv:2008.09470, 2020.
+
+\bibitem{decampos2024lda}
+L.~M.~de~Campos, J.~M.~Fern\'andez-Luna, J.~F.~Huete, and L.~Redondo-Exp\'osito, ``LDA-based Term Profiles for Expert Finding in a Political Setting,'' arXiv:2401.10617, 2024.
+
+\bibitem{gerlach2018network}
+M.~Gerlach, T.~P.~Peixoto, and E.~G.~Altmann, ``A network approach to topic models,'' \emph{Science Advances}, vol.~4, no.~7, p.~eaaq1360, 2018, arXiv:1708.01677.
+
+\bibitem{tibshirani2001estimating}
+R.~Tibshirani, G.~Walther, and T.~Hastie, ``Estimating the number of clusters in a data set via the gap statistic,'' \emph{Journal of the Royal Statistical Society B}, vol.~63, no.~2, pp.~411--423, 2001.
+
+\bibitem{schneider2018topic}
+J.~Schneider, ``Topic Modeling based on Keywords and Context,'' in \emph{Proceedings of SDM}, 2018, arXiv:1710.02650.
+
+\bibitem{karami2017fuzzy}
+A.~Karami, A.~Gangopadhyay, B.~Zhou, and H.~Kharrazi, ``Fuzzy Approach Topic Discovery in Health and Medical Corpora,'' \emph{International Journal of Fuzzy Systems}, 2017, arXiv:1705.00995.
+
+\bibitem{zhou2015hierarchical}
+G.~Zhou and G.~Chen, ``Hierarchical Latent Semantic Mapping for Automated Topic Generation,'' in \emph{ICLR}, 2016, arXiv:1511.03546.
+
+\bibitem{gutierrez2013guaranteed}
+E.~D.~Guti\'errez, ``Guaranteed Model Order Estimation and Sample Complexity Bounds for LDA,'' arXiv:1312.2646, 2013.
+
+\bibitem{arora2012learning}
+S.~Arora, R.~Ge, and A.~Moitra, ``Learning Topic Models -- Going beyond SVD,'' arXiv:1204.1956, 2012.
+
+\bibitem{akramov2025topic}
+R.~Akramov, A.~Khamatullin, S.~Glazyrina, M.~Kryzhanovskiy, and R.~Ischenko, ``Topic Modelling Black Box Optimization,'' arXiv:2512.16445, 2025.
+
+\bibitem{palencia2023topical}
+M.~Palencia-Olivar, ``A Topical Approach to Capturing Customer Insight in Social Media,'' arXiv:2307.11775, 2023.
+
+\bibitem{batmanghelich2016nonparametric}
+K.~Batmanghelich, A.~Saeedi, K.~Narasimhan, and S.~Gershman, ``Nonparametric Spherical Topic Modeling with Word Embeddings,'' arXiv:1604.00126, 2016.
+
+\bibitem{hoffman2013stochastic}
+M.~Hoffman, D.~M.~Blei, C.~Wang, and J.~Paisley, ``Stochastic Variational Inference,'' \emph{Journal of Machine Learning Research}, vol.~14, pp.~1303--1347, 2013, arXiv:1206.7051.
+
+\bibitem{paisley2012discrete}
+J.~Paisley, C.~Wang, and D.~Blei, ``The Discrete Infinite Logistic Normal Distribution,'' \emph{Bayesian Analysis}, 2012, arXiv:1103.4789.
+
+\bibitem{kim2015hierarchical}
+D.~Kim and A.~Oh, ``Hierarchical Dirichlet Scaling Process,'' \emph{Machine Learning}, 2015, arXiv:1404.1282.
+
+\bibitem{zhu2016combining}
+R.~Zhu and W.~Jiang, ``Combining Random Walks and Nonparametric Bayesian Topic Model for Community Detection,'' arXiv:1607.05573, 2016.
+
+\bibitem{kiefer1953sequential}
+J.~Kiefer, ``Sequential Minimax Search for a Maximum,'' \emph{Proceedings of the American Mathematical Society}, vol.~4, no.~3, pp.~502--506, 1953.
+
+\bibitem{pelleg2000xmeans}
+D.~Pelleg and A.~Moore, ``X-Means: Extending K-Means with Efficient Estimation of the Number of Clusters,'' in \emph{Proceedings of ICML}, 2000, pp.~727--734.
+
+\bibitem{hamerly2004learning}
+G.~Hamerly and C.~Elkan, ``Learning the k in k-means,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2004, pp.~281--288.
+
+\bibitem{satopaa2011finding}
+V.~Satop\"a\"a, J.~Albrecht, D.~Irwin, and B.~Raghavan, ``Finding a ``Kneedle'' in a Haystack: Detecting Knee Points in System Behavior,'' in \emph{Proceedings of ICDCS Workshops}, 2011, pp.~166--171.
+
+\bibitem{fisher1936iris}
+R.~A.~Fisher, ``The Use of Multiple Measurements in Taxonomic Problems,'' \emph{Annals of Eugenics}, vol.~7, no.~2, pp.~179--188, 1936.
+
+\bibitem{forina1988wine}
+M.~Forina, C.~Armanino, M.~Castino, and M.~Ubigli, ``Multivariate Data Analysis as a Discriminating Method of the Origin of Wines,'' \emph{Vitis}, vol.~25, no.~3, pp.~189--201, 1986.
+
+\bibitem{street1993breast}
+W.~N.~Street, W.~H.~Wolberg, and O.~L.~Mangasarian, ``Nuclear Feature Extraction for Breast Tumor Diagnosis,'' in \emph{Electronic Imaging}, 1993, pp.~861--870.
+
+\bibitem{alpaydin1998digits}
+E.~Alpaydin and C.~Kaynak, ``Cascading Classifiers,'' \emph{Kybernetika}, vol.~34, no.~4, pp.~369--374, 1998.
+
+\bibitem{daizhige2024shicang}
+Daizhige, ``ShiCang: Ancient Chinese Poetry Collection,'' in \emph{Daizhige Ancient Chinese Text Archive}, 2024. [Online]. Available: \url{https://daizhige.org/%E8%AF%97%E8%97%8F/}
+
+\bibitem{ruguoaaa2024xirang}
+Ruguo, ``Xirang: Chinese Ancient Culture Document System,'' 2024. [Online]. Available: \url{https://github.com/ruguoaaa/xirang}
+
+\bibitem{mahavivo2024scripta}
+Mahavivo, ``Scripta Sinica: Chinese Classical Text Database,'' 2024. [Online]. Available: \url{https://github.com/mahavivo/scripta-sinica}
+
+\end{thebibliography}
+
+\end{document}

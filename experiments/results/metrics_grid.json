@@ -1,0 +1,1 @@
+{"metrics": {"Iris": {"k_true": 3, "metrics": {"silhouette": 2, "knee": 6, "bic": 4, "drop": 6}}, "Wine": {"k_true": 3, "metrics": {"silhouette": 2, "knee": 5, "bic": 2, "drop": 3}}, "BreastCancer": {"k_true": 2, "metrics": {"silhouette": 2, "knee": 7, "bic": 2, "drop": 4}}, "Digits": {"k_true": 10, "metrics": {"silhouette": 9, "knee": 9, "bic": 2, "drop": 16}}}}

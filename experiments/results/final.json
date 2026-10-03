@@ -1,0 +1,40 @@
+{
+ "adapters": {
+  "Iris KMeans": {
+   "K*": 2,
+   "evals": 7,
+   "grid": 14,
+   "reduction": 50
+  },
+  "Wine GMM": {
+   "K*": 2,
+   "evals": 7,
+   "grid": 14,
+   "reduction": 50
+  },
+  "Digits PCA": {
+   "K*": 31,
+   "evals": 15,
+   "grid": 64,
+   "reduction": 77
+  },
+  "Moons DBSCAN eps": {
+   "K*": 0.3,
+   "evals": 14,
+   "grid": 28,
+   "reduction": 50
+  },
+  "Wine RandomForest": {
+   "K*": 300,
+   "evals": 44,
+   "grid": 291,
+   "reduction": 85
+  },
+  "Iris KNN": {
+   "K*": 12,
+   "evals": 11,
+   "grid": 30,
+   "reduction": 63
+  }
+ }
+}
